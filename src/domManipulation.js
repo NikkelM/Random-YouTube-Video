@@ -7,6 +7,11 @@ export let shuffleButtonTooltipElement;
 
 const shortsActionsVersions = [
 	{
+		version: "20261212",
+		selector: "ytd-reel-video-renderer-cow reel-action-bar-view-model",
+		wrapperClass: "ryv-shorts-shuffle-wrapper"
+	},
+	{
 		version: "20260824",
 		selector: "ytd-reel-video-renderer reel-action-bar-view-model",
 		wrapperClass: "ryv-shorts-shuffle-wrapper"

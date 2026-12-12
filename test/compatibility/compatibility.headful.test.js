@@ -79,7 +79,7 @@ describe("headful compatibility", function () {
 				const boundingRect = button?.getBoundingClientRect();
 
 				return {
-					insideReelRenderer: button?.closest("ytd-reel-video-renderer") !== null,
+					insideReelRenderer: Boolean(button?.closest("ytd-reel-video-renderer, ytd-reel-video-renderer-cow")),
 					containerHoldsNativeButtons: (actionContainer?.children.length ?? 0) > 1,
 					isVisible: boundingRect ? boundingRect.width > 0 && boundingRect.height > 0 : false
 				};
