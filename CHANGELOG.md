@@ -1,10 +1,14 @@
 # Changelog
 
-## v3.2.1
+## v3.2.2
 
 <!--Releasenotes start-->
-- Fixed the "Shuffle from" filters not being saved, which made them reset to "all videos on this channel".
+- Fixed the shuffle button not appearing on YouTube Shorts pages using the newer layout.
 <!--Releasenotes end-->
+
+## v3.2.1
+
+- Fixed the "Shuffle from" filters not being saved, which made them reset to "all videos on this channel".
 
 ## v3.2.0
 
