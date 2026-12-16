@@ -50,6 +50,6 @@
   },
   "dependencies": {
     "@babel/runtime": "^8.0.0",
-    "firebase": "^12.12.1"
+    "firebase": "^13.5.1"
   }
 }
