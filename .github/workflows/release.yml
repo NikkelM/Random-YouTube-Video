@@ -26,7 +26,7 @@ jobs:
       - name: Set up node 
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '^24.12.0'
 
       - name: Check if version has been updated
         id: check_version
@@ -49,6 +49,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Set up node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '^24.12.0'
 
       - name: Cache node modules
         id: cache-npm
