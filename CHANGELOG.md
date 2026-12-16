@@ -4,6 +4,7 @@
 
 <!--Releasenotes start-->
 - The extension now loads the changelog entries directly from the packaged changelog instead of fetching it remotely.
+- Fixed the shuffle button sometimes failing in Chromium-based browsers until you reloaded a YouTube page that had been idle.
 <!--Releasenotes end-->
 
 ## v3.2.2

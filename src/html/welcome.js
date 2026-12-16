@@ -1,14 +1,14 @@
 // Contains logic for the "Welcome" page
-import { setSyncStorageValue } from "../chromeStorage.js";
+import { setSyncStorageValue } from "../chromeStorageReady.js";
+import { isFirefox } from "../config.js";
 import { buildShufflingHints, tryFocusingTab } from "./htmlUtils.js";
-import { delay } from "../utils.js";
+import { delay, sendBackgroundMessage } from "../utils.js";
 
 // ----- Setup -----
-const isFirefox = typeof browser !== "undefined";
 const domElements = getDomElements();
 
 let mayShowReloadAllYouTubePagesDiv = false;
-let tabs = await chrome.runtime.sendMessage({ command: "getAllYouTubeTabs" }) ?? [];
+let tabs = await sendBackgroundMessage({ command: "getAllYouTubeTabs" }) ?? [];
 for (let i = 0; i <= tabs.length - 1; i++) {
 	if (tabs[i].url.split("/")[2]?.includes("youtube")) {
 		mayShowReloadAllYouTubePagesDiv = true;
@@ -88,7 +88,7 @@ async function setPopupDomElementEventListeners(domElements) {
 
 	// Reload all YouTube pages button
 	domElements.reloadAllYouTubePagesButton.addEventListener("click", async function () {
-		let tabs = await chrome.runtime.sendMessage({ command: "getAllYouTubeTabs" }) ?? [];
+		let tabs = await sendBackgroundMessage({ command: "getAllYouTubeTabs" }) ?? [];
 		for (let i = 0; i <= tabs.length - 1; i++) {
 			if (tabs[i].url.split("/")[2]?.includes("youtube")) {
 				chrome.tabs.reload(tabs[i].id);

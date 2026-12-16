@@ -1,6 +1,7 @@
 // Entry point for the popup page
-import { delay } from "../../utils.js";
-import { configSync, setSyncStorageValue, removeSyncStorageValue } from "../../chromeStorage.js";
+import { delay, sendBackgroundMessage } from "../../utils.js";
+import { configSync, setSyncStorageValue, removeSyncStorageValue } from "../../chromeStorageReady.js";
+import { isFirefox } from "../../config.js";
 import { manageDependents, manageDbOptOutOption, validateApiKey, setChannelSetting, removeChannelSetting, updateFYIDiv } from "./popupUtils.js";
 import { tryFocusingTab, animateSlideOut } from "../htmlUtils.js";
 
@@ -25,18 +26,10 @@ if (isPopup) {
 	}
 }
 
-const isFirefox = typeof browser !== "undefined";
 const domElements = getPopupDomElements();
 await setPopupDomElementValuesFromConfig(domElements);
 await setPopupDomElementEventListeners(domElements);
 await determineOverlayVisibility(domElements);
-
-// Restart the background script if it was stopped to make sure the shuffle button immediately works
-try {
-	await chrome.runtime.sendMessage({ command: "connectionTest" });
-} catch {
-	console.log("The background worker was stopped and had to be restarted.");
-}
 
 // ----- DOM -----
 // --- Private ---
@@ -381,7 +374,7 @@ async function setPopupDomElementEventListeners(domElements) {
 		const shufflingPageUrl = chrome.runtime.getURL("html/shufflingPage.html");
 
 		// Get the status of the shufflingPage, if it exists
-		const shufflingPageIsShuffling = await chrome.runtime.sendMessage({ command: "getShufflingPageShuffleStatus" });
+		const shufflingPageIsShuffling = await sendBackgroundMessage({ command: "getShufflingPageShuffleStatus" });
 		// If the page is not shuffling, close it if it exists, as that means an error was encountered
 		if (!shufflingPageIsShuffling) {
 			const tabs = await chrome.tabs.query({ url: shufflingPageUrl });
@@ -594,18 +587,9 @@ async function toggleAnimations(domElements) {
 }
 
 // ----- Message handler -----
-// IMPORTANT: Only one message handler can send a response. This is the one in the background script for this extension, so we CANNOT send a response here!
-chrome.runtime.onMessage.addListener(async function (request) {
-	switch (request.command) {
-		case "updateCurrentChannel":
-			// We need to update the relevant DOM elements with the new channel name
-			updateDomElementsDependentOnChannel(domElements);
-			break;
-		default:
-			console.log(`Unknown command: ${request.command} (popup). Hopefully another message listener will handle it.`);
-			// Add a small delay here to make sure we don't send a response before the background script has had a chance to respond
-			// This is an issue on Firefox
-			await delay(100);
-			break;
+// Do not return a promise because the background worker owns the response
+chrome.runtime.onMessage.addListener(request => {
+	if (request.command === "updateCurrentChannel") {
+		updateDomElementsDependentOnChannel(domElements);
 	}
 });

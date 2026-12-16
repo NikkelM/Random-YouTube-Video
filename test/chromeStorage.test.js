@@ -1,6 +1,6 @@
 import expect from 'expect.js';
 
-import { configSync, setSyncStorageValue, setSyncStorageValues, removeSyncStorageValue, getUserQuotaRemainingToday, validateConfigSync } from '../src/chromeStorage.js';
+import { configSync, setSyncStorageValue, setSyncStorageValues, removeSyncStorageValue, getUserQuotaRemainingToday, validateConfigSync } from '../src/chromeStorageReady.js';
 import { configSyncDefaults } from '../src/config.js';
 
 describe('chromeStorage', function () {

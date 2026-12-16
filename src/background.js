@@ -1,6 +1,6 @@
 // Background service worker for the extension, which is run ("started") on extension initialization
 // Handles communication between the extension and the content script as well as Firebase interactions
-import { configSync, setSyncStorageValue } from "./chromeStorage.js";
+import { configSync, configSyncReady, setSyncStorageValue } from "./chromeStorage.js";
 import { isFirefox, firebaseConfig } from "./config.js";
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { getDatabase, ref, child, update, get } from "firebase/database";
@@ -17,8 +17,6 @@ import { versionIsOlderThan } from "./utils.js";
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const firebase = getDatabase(app);
 // const firestore = getFirestore(app);
-
-await initExtension();
 
 // Check whether a new version was installed
 async function initExtension() {
@@ -159,7 +157,19 @@ function reloadServiceWorker() {
 }
 
 // ---------- Message handler ----------
+// Register synchronously so Chrome can deliver the first message after starting the worker
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+	backgroundReady.then(() => handleMessage(request, sendResponse)).catch(error => {
+		console.error(`Background request "${request?.command}" failed:`, error);
+		sendResponse({ backgroundError: error?.message ?? String(error) });
+	});
+	return true;
+});
+
+const backgroundReady = configSyncReady.then(initExtension);
+backgroundReady.catch(error => console.error("Could not initialize the extension background:", error));
+
+function handleMessage(request, sendResponse) {
 	switch (request.command) {
 		// Simple connection test from the content script
 		case "connectionTest":
@@ -203,8 +213,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 			sendResponse(`Unknown command: ${request.command} (service worker). Hopefully another message listener will handle it.`);
 			break;
 	}
-	return true;
-});
+}
 
 // ---------- Firebase ----------
 // Answers a message with a fallback value if the promise rejects

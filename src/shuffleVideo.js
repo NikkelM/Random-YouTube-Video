@@ -7,9 +7,10 @@ import {
 	YoutubeAPIError,
 	updateSmallButtonStyleForText,
 	getPageTypeFromURL,
-	delay
+	delay,
+	sendBackgroundMessage
 } from "./utils.js";
-import { configSync, setSyncStorageValue, getUserQuotaRemainingToday } from "./chromeStorage.js";
+import { configSync, setSyncStorageValue, getUserQuotaRemainingToday } from "./chromeStorageReady.js";
 
 // The time when the shuffle started
 let shuffleStartTime = null;
@@ -29,22 +30,13 @@ const maxConsecutiveUnverifiableVideos = 3;
 // Chooses a random video uploaded on the current YouTube channel
 export async function chooseRandomVideo(channelId, firedFromPopup, progressTextElement, shuffleButtonTooltipElement = null) {
 	/* c8 ignore start */
+	await sendBackgroundMessage({ command: "connectionTest" });
+	// Keep the worker alive only while a shuffle is in progress
+	const keepServiceWorkerAlive = setInterval(() => {
+		sendBackgroundMessage({ command: "connectionTest" }).catch(error => console.error("Could not keep the background worker active:", error));
+	}, 20000);
+	/* c8 ignore stop */
 	try {
-		// The service worker will get stopped after 30 seconds
-		// This request will cause a "Receiving end does not exist" error, but starts the worker again as well
-		await chrome.runtime.sendMessage({ command: "connectionTest" });
-	} catch {
-		console.log("The service worker was stopped and had to be restarted.");
-	}
-	try {
-		// While chooseRandomVideo is running, we need to keep the service worker alive
-		// Otherwise, it will get stopped after 30 seconds and we will get an error if fetching the videos takes longer
-		// So every 20 seconds, we send a message to the service worker to keep it alive
-		var keepServiceWorkerAlive = setInterval(() => {
-			chrome.runtime.sendMessage({ command: "connectionTest" });
-		}, 20000);
-		/* c8 ignore stop */
-
 		shuffleStartTime = new Date();
 
 		// Each user has a set amount of quota they can use per day.
@@ -201,7 +193,7 @@ async function getPlaylistChangesFromDB(playlistId, localPlaylistInfo) {
 		return { playlistChanged: true, timestamps: {} };
 	}
 
-	const timestamps = await chrome.runtime.sendMessage({ command: "getPlaylistTimestampsFromDB", data: playlistId });
+	const timestamps = await sendBackgroundMessage({ command: "getPlaylistTimestampsFromDB", data: playlistId });
 
 	// The playlist is not in the database (any more)
 	if (!timestamps?.lastVideosChangedAt) {
@@ -223,7 +215,7 @@ async function tryGetPlaylistFromDB(playlistId, localPlaylistInfo = null) {
 	};
 
 	// Some of the tests break if we do not create a deepCopy here, as the local and database object somehow get linked
-	let playlistInfo = await chrome.runtime.sendMessage(msg);
+	let playlistInfo = await sendBackgroundMessage(msg);
 
 	if (!playlistInfo || !playlistInfo["videos"]) {
 		return {};
@@ -355,7 +347,7 @@ async function uploadPlaylistToDatabase(playlistInfo, lastUpdatedDBAt, videosToD
 		}
 	};
 
-	const response = await chrome.runtime.sendMessage(msg);
+	const response = await sendBackgroundMessage(msg);
 
 	// The database write failed, so we must not remember the playlist as being in sync with the database
 	if (response?.error) {
@@ -804,7 +796,7 @@ async function getAPIKey(useAPIKeyAtIndex = null) {
 	};
 
 	// The response includes three parts: the API key, whether or not it is a custom key, and at which index of the list of API keys the current key is
-	let { APIKey, isCustomKey, keyIndex } = await chrome.runtime.sendMessage(msg);
+	let { APIKey, isCustomKey, keyIndex } = await sendBackgroundMessage(msg);
 
 	if (!APIKey) {
 		throw new RandomYoutubeVideoError(
@@ -1230,7 +1222,7 @@ async function playVideo(chosenVideos, firedFromPopup, openOnShortsPage = false)
 	}
 
 	// Find out if the reusable tab is still open (and on a youtube.com page)
-	const currentYouTubeTabs = await chrome.runtime.sendMessage({ command: "getAllYouTubeTabs" }) ?? [];
+	const currentYouTubeTabs = await sendBackgroundMessage({ command: "getAllYouTubeTabs" }) ?? [];
 	const reusableTabExists = currentYouTubeTabs.find((tab) => tab.id === configSync.shuffleTabId);
 
 	// Open the video in a new tab, the reusable tab or the current tab
@@ -1269,14 +1261,14 @@ async function playVideo(chosenVideos, firedFromPopup, openOnShortsPage = false)
 			aprilFoolsJoke();
 
 			// Focus the reusable tab and open the video there
-			await chrome.runtime.sendMessage({ command: "openVideoInTabWithId", data: { tabId: configSync.shuffleTabId, videoUrl: randomVideoURL } });
+			await sendBackgroundMessage({ command: "openVideoInTabWithId", data: { tabId: configSync.shuffleTabId, videoUrl: randomVideoURL } });
 
 			// If there is no reusable tab or the option is disabled, open the video in a new tab
 		} else {
 			window.open(randomVideoURL, '_blank').focus();
 
 			// Save the ID of the opened tab as the new reusable tab
-			await setSyncStorageValue("shuffleTabId", await chrome.runtime.sendMessage({ command: "getCurrentTabId" }));
+			await setSyncStorageValue("shuffleTabId", await sendBackgroundMessage({ command: "getCurrentTabId" }));
 
 			// April fools joke: Users get rickrolled once on April 1st every year
 			// If we open both videos in a new tab, we want the rickroll to be focused
@@ -1285,7 +1277,7 @@ async function playVideo(chosenVideos, firedFromPopup, openOnShortsPage = false)
 	} else {
 		if (firedFromPopup) {
 			// Save the ID of the current tab as the reusable tab, as it is a new page opened from the popup
-			await setSyncStorageValue("shuffleTabId", await chrome.runtime.sendMessage({ command: "getCurrentTabId" }));
+			await setSyncStorageValue("shuffleTabId", await sendBackgroundMessage({ command: "getCurrentTabId" }));
 		}
 
 		// We need to open the rickroll first, as otherwise the function call doesn't happen, as we change the URL

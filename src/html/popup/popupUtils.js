@@ -1,6 +1,6 @@
 // Helper functions for the popup
-import { getLength } from "../../utils.js";
-import { configSync, setSyncStorageValue, getUserQuotaRemainingToday } from "../../chromeStorage.js";
+import { getLength, sendBackgroundMessage } from "../../utils.js";
+import { configSync, setSyncStorageValue, getUserQuotaRemainingToday } from "../../chromeStorageReady.js";
 import { animateSlideOut } from "../htmlUtils.js";
 
 // ---------- Dependency management ----------
@@ -89,7 +89,7 @@ export async function manageDbOptOutOption(domElements) {
 
 // ----- Private -----
 async function checkDbOptOutOptionEligibility() {
-	let { APIKey } = await chrome.runtime.sendMessage({ command: "getDefaultAPIKeys" });
+	let { APIKey } = await sendBackgroundMessage({ command: "getDefaultAPIKeys" });
 
 	if (!APIKey) {
 		APIKey = [];
@@ -130,14 +130,8 @@ export async function updateFYIDiv(domElements) {
 // ----- Public -----
 // Validates a YouTube API key by sending a short request
 export async function validateApiKey(customAPIKey, domElements) {
-	// Make sure the service worker is running
-	try {
-		await chrome.runtime.sendMessage({ command: "connectionTest" });
-	} catch {
-		console.log("The background worker was stopped and had to be restarted.");
-	}
 	// APIKey is actually an array of objects here, despite the naming
-	let { APIKey } = await chrome.runtime.sendMessage({ command: "getDefaultAPIKeys" });
+	let { APIKey } = await sendBackgroundMessage({ command: "getDefaultAPIKeys" });
 
 	if (!APIKey) {
 		APIKey = [];

@@ -1,6 +1,6 @@
 // Content script that is injected into YouTube pages
-import { setDOMTextWithDelay, updateSmallButtonStyleForText, getPageTypeFromURL, RandomYoutubeVideoError, delay } from "./utils.js";
-import { configSync, setSyncStorageValues } from "./chromeStorage.js";
+import { setDOMTextWithDelay, updateSmallButtonStyleForText, getPageTypeFromURL, RandomYoutubeVideoError, delay, sendBackgroundMessage } from "./utils.js";
+import { configSync, setSyncStorageValues } from "./chromeStorageReady.js";
 import { buildShuffleButton, getActiveShortsActionContainer, shuffleButton, shuffleButtonTextElement, shuffleButtonTooltipElement, tryRenameUntitledList } from "./domManipulation.js";
 import { chooseRandomVideo } from "./shuffleVideo.js";
 
@@ -159,12 +159,13 @@ async function startDOMObserver(event) {
 		// If the extension context was invalidated, the shuffle button handler won't work any more, so we need to reload to reset the context
 		try {
 			// If we are still connected to the background worker, we can send a message to test the connection
-			await chrome.runtime.sendMessage({ command: "connectionTest" });
+			await sendBackgroundMessage({ command: "connectionTest" });
 		} catch (error) {
-			// If the extension's background worker was reloaded, we need to reload the page to re-connect to the background worker
-			if (error.message === 'Extension context invalidated.') {
-				window.location.reload();
+			if (error.message !== 'Extension context invalidated.') {
+				throw error;
 			}
+			window.location.reload();
+			return;
 		}
 
 		const observer = new MutationObserver(function (mutations, me) {
@@ -263,12 +264,13 @@ async function channelDetectedAction(pageType, channelId, channelName, eventVers
 	// We can get an error here if the extension context was invalidated and the user navigates without reloading the page
 	try {
 		// If we are still connected to the background worker, we can send a message to test the connection
-		await chrome.runtime.sendMessage({ command: "connectionTest" });
+		await sendBackgroundMessage({ command: "connectionTest" });
 	} catch (error) {
-		// If the extension's background worker was reloaded, we need to reload the page to re-connect to the background worker
-		if (error.message === 'Extension context invalidated.') {
-			window.location.reload();
+		if (error.message !== 'Extension context invalidated.') {
+			throw error;
 		}
+		window.location.reload();
+		return;
 	}
 
 	// When navigating from e.g. the homepage after an invalidated extension context, sometimes the config is not loaded correctly
