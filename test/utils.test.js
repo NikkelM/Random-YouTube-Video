@@ -280,7 +280,7 @@ describe('utils.js', function () {
 			'- The first release.'
 		].join('\n');
 
-		// The changelog is fetched from GitHub, so it may use either line ending, depending on how it was committed
+		// The changelog may use either line ending depending on the checkout
 		['\n', '\r\n'].forEach(function (lineEnding) {
 			const lineEndingName = lineEnding === '\n' ? 'LF' : 'CRLF';
 			const thisChangelog = changelog.replace(/\n/g, lineEnding);

@@ -9,7 +9,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 describe("headful compatibility", function () {
 	this.timeout(30000);
 
-	context("shuffle button insertion", function () {
+	context("installed extension", function () {
 		let browser, page;
 
 		before(async () => {
@@ -44,6 +44,22 @@ describe("headful compatibility", function () {
 		afterEach(async () => {
 			await page.close();
 			page = await browser.newPage();
+		});
+
+		it('should display and switch changelog versions while offline', async function () {
+			const extensionWorker = await browser.waitForTarget(target =>
+				target.type() === "service_worker" && target.url().startsWith("chrome-extension://") && target.url().endsWith("/background.js")
+			);
+			await page.setOfflineMode(true);
+			await page.goto(new URL("/html/changelog.html", extensionWorker.url()).href);
+			await page.waitForSelector("#belowHeadingDiv:not(.hidden) #changelogDiv li", { timeout: 5000 });
+
+			const olderVersion = await page.$eval("#chooseChangelogVersionDropdown", dropdown =>
+				Array.from(dropdown.options).find(option => option.value !== dropdown.value)?.value
+			);
+			expect(olderVersion).to.be.a("string");
+			await page.select("#chooseChangelogVersionDropdown", olderVersion);
+			expect(await page.$eval("#whatsNewHeader", heading => heading.textContent)).to.be(`What's new in ${olderVersion}:`);
 		});
 
 		it('should insert the shuffle button into channel pages', async function () {
