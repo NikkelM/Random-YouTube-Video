@@ -9,7 +9,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 describe("headful compatibility", function () {
 	this.timeout(30000);
 
-	context("shuffle button insertion", function () {
+	context("installed extension", function () {
 		let browser, page;
 
 		before(async () => {
@@ -44,6 +44,53 @@ describe("headful compatibility", function () {
 		afterEach(async () => {
 			await page.close();
 			page = await browser.newPage();
+		});
+
+		function getExtensionWorker() {
+			return browser.waitForTarget(target =>
+				target.type() === "service_worker" && target.url().startsWith("chrome-extension://") && target.url().endsWith("/background.js")
+			);
+		}
+
+		it('should answer the first shuffle messages after the service worker stops', async function () {
+			const extensionWorker = await getExtensionWorker();
+			await page.goto(new URL("/manifest.json", extensionWorker.url()).href);
+			await page.waitForFunction(() => chrome.runtime.sendMessage({ command: "connectionTest" }).then(
+				response => response === "Connection to background script successful.",
+				() => false
+			), { polling: 100, timeout: 5000 });
+			await page.evaluate(() => chrome.storage.sync.set({
+				useCustomApiKeyOption: true,
+				customYoutubeApiKey: "test-key"
+			}));
+			try {
+				await (await extensionWorker.worker()).close();
+				const [connection, key] = await page.evaluate(() => Promise.all([
+					chrome.runtime.sendMessage({ command: "connectionTest" }),
+					chrome.runtime.sendMessage({ command: "getAPIKey", data: { useAPIKeyAtIndex: null } })
+				]));
+				expect(connection).to.be("Connection to background script successful.");
+				expect(key).to.eql({ APIKey: "test-key", isCustomKey: true, keyIndex: null });
+			} finally {
+				await page.evaluate(() => chrome.storage.sync.set({
+					useCustomApiKeyOption: false,
+					customYoutubeApiKey: null
+				}));
+			}
+		});
+
+		it('should display and switch changelog versions while offline', async function () {
+			const extensionWorker = await getExtensionWorker();
+			await page.setOfflineMode(true);
+			await page.goto(new URL("/html/changelog.html", extensionWorker.url()).href);
+			await page.waitForSelector("#belowHeadingDiv:not(.hidden) #changelogDiv li", { timeout: 5000 });
+
+			const olderVersion = await page.$eval("#chooseChangelogVersionDropdown", dropdown =>
+				Array.from(dropdown.options).find(option => option.value !== dropdown.value)?.value
+			);
+			expect(olderVersion).to.be.a("string");
+			await page.select("#chooseChangelogVersionDropdown", olderVersion);
+			expect(await page.$eval("#whatsNewHeader", heading => heading.textContent)).to.be(`What's new in ${olderVersion}:`);
 		});
 
 		it('should insert the shuffle button into channel pages', async function () {

@@ -1,6 +1,6 @@
 import expect from 'expect.js';
 
-import { configSync, setSyncStorageValue } from '../src/chromeStorage.js';
+import { configSync, setSyncStorageValue } from '../src/chromeStorageReady.js';
 import { setChannelSetting, removeChannelSetting } from '../src/html/popup/popupUtils.js';
 
 describe('popupUtils', function () {

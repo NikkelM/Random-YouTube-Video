@@ -1,30 +1,25 @@
 // Contains logic for the "Changelog" page
-import { delay, getChangelogForVersion } from "../utils.js";
+import changelogText from "../../CHANGELOG.md" with { type: "text" };
+import { getChangelogForVersion } from "../utils.js";
 import { buildShufflingHints } from "./htmlUtils.js";
 
 // ----- Setup -----
 const domElements = getDomElements();
-await buildShufflingHints(domElements);
 
-// --- Set headers ---
-const currentVersion = chrome.runtime.getManifest().version_name ?? chrome.runtime.getManifest().version;
+const { version, version_name } = chrome.runtime.getManifest();
+const currentVersion = version_name ?? version;
 domElements.updateHeading.innerText = `Random YouTube Video - v${currentVersion}`;
-domElements.whatsNewHeader.innerText = `What's new in v${currentVersion}:`;
-
-// --- Build dropdown menu ---
-let changelogText = await fetchChangelog(`v${currentVersion}`);
 
 const availableVersions = [...changelogText.matchAll(/^## (v\d+(?:\.\d+)+(?:-\w+)?)[ \t]*\r?$/gm)].map((heading) => heading[1]);
-try {
-	addVersionsToDropdown(availableVersions);
-} catch {
-	domElements.genericErrorDiv.classList.remove("hidden");
-}
+addVersionsToDropdown(availableVersions);
 
 // Change the displayed changelog to the chosen version
-domElements.chooseChangelogVersionDropdown.addEventListener("change", async function () {
-	await updateChangelog(this.value);
+domElements.chooseChangelogVersionDropdown.addEventListener("change", function () {
+	updateChangelog(this.value);
 });
+
+updateChangelog();
+await buildShufflingHints(domElements);
 
 function addVersionsToDropdown(versions) {
 	// Add all versions to the dropdown menu
@@ -36,29 +31,6 @@ function addVersionsToDropdown(versions) {
 	});
 }
 
-// --- Display most recent Changelog ---
-// Do this after adding the dropdown options, so that if there is no changelog for the current version, we know the most recent version that does have a changelog
-try {
-	await updateChangelog();
-} catch {
-	domElements.genericErrorDiv.classList.remove("hidden");
-}
-// If this takes too long, display an error
-displayErrorAfterWaiting();
-
-async function fetchChangelog(forVersion = `v${currentVersion}`) {
-	// Get the current changelog from GitHub
-	let changelog = await fetch(`https://raw.githubusercontent.com/NikkelM/Random-YouTube-Video/${forVersion}/CHANGELOG.md`)
-		.then(response => response.text());
-
-	if (changelog === "404: Not Found") {
-		changelog = await fetch("https://raw.githubusercontent.com/NikkelM/Random-YouTube-Video/main/CHANGELOG.md")
-			.then(response => response.text());
-	}
-
-	return changelog;
-}
-
 // ---------- DOM ----------
 // Get all relevant DOM elements
 function getDomElements() {
@@ -67,7 +39,7 @@ function getDomElements() {
 		updateHeading: document.getElementById("updateHeading"),
 		// Text that is shown if there is no changelog for the currently installed version
 		noChangelogErrorP: document.getElementById("noChangelogErrorP"),
-		// Div that is shown if the changelog cannot be fetched in a reasonable amount of time
+		// Div that is shown if there are no release notes to display
 		genericErrorDiv: document.getElementById("genericErrorDiv"),
 		// The div containing all elements below the heading
 		belowHeadingDiv: document.getElementById("belowHeadingDiv"),
@@ -85,43 +57,31 @@ function getDomElements() {
 }
 
 // ----- Changelog -----
-async function updateChangelog(forVersion = `v${currentVersion}`) {
-	if (changelogText === null) {
-		changelogText = await fetchChangelog(forVersion);
+function updateChangelog(forVersion = `v${currentVersion}`) {
+	let thisVersionChangelog = getChangelogForVersion(changelogText, forVersion);
+	const hasRequestedVersion = thisVersionChangelog !== "";
+
+	if (!hasRequestedVersion) {
+		forVersion = availableVersions[0];
+		thisVersionChangelog = getChangelogForVersion(changelogText, forVersion);
 	}
-	domElements.whatsNewHeader.innerText = `What's new in ${forVersion}:`;
-
-	const thisVersionChangelog = getChangelogForVersion(changelogText, forVersion);
-
-	// If the given version has no changelog available, try to get the changelog for the latest version
-	if (thisVersionChangelog === "") {
-		domElements.noChangelogErrorP.classList.remove("hidden");
-
-		// Only try another version if it is a different one, as we would otherwise call this function forever
-		const mostRecentVersion = availableVersions?.[0];
-		if (mostRecentVersion && mostRecentVersion !== forVersion) {
-			await updateChangelog(mostRecentVersion);
-		}
+	if (!thisVersionChangelog) {
+		console.error("No release notes found in the bundled changelog.");
+		domElements.genericErrorDiv.classList.remove("hidden");
 		return;
 	}
+
+	domElements.noChangelogErrorP.classList.toggle("hidden", hasRequestedVersion);
+	domElements.whatsNewHeader.innerText = `What's new in ${forVersion}:`;
+	domElements.chooseChangelogVersionDropdown.value = forVersion;
 
 	// Add the changelog to the changelogDiv in the form of an unordered list, with each line being a list item, minus the leading "- "
 	const changelogList = document.createElement("ul");
 	changelogList.classList.add("thirdWidth", "textLeft");
 	changelogList.innerHTML = thisVersionChangelog.replace(/^- /gm, "<li>");
 
-	// Replace the current child of the changelogDiv with the new list
-	domElements.changelogDiv.children[0].replaceWith(changelogList);
+	domElements.changelogDiv.replaceChildren(changelogList);
 
 	// Show the changelog if it was hidden
 	domElements.belowHeadingDiv.classList.remove("hidden");
-}
-
-// ----- Error -----
-// If the main content is not shown yet, it means the changelog could not be fetched
-async function displayErrorAfterWaiting(ms = 2000) {
-	await delay(ms);
-	if (domElements.belowHeadingDiv.classList.contains("hidden")) {
-		domElements.genericErrorDiv.classList.remove("hidden");
-	}
 }

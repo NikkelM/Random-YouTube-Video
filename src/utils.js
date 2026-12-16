@@ -80,6 +80,14 @@ export function delay(ms) {
 	return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+export async function sendBackgroundMessage(request) {
+	const response = await chrome.runtime.sendMessage(request);
+	if (response?.backgroundError !== undefined) {
+		throw new Error(response.backgroundError);
+	}
+	return response;
+}
+
 // Determines if an object is empty
 export function isEmpty(obj) {
 	return Object.keys(obj).length === 0;

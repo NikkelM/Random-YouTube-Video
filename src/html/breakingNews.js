@@ -1,5 +1,5 @@
 // Checks Firestore for new news and opens the news page if there are
-import { configSync, getSessionStorageValue, setSyncStorageValue } from "../chromeStorage.js";
+import { configSync, getSessionStorageValue, setSyncStorageValue } from "../chromeStorageReady.js";
 import { buildShufflingHints, tryFocusingTab } from "./htmlUtils.js";
 
 const domElements = getDomElements();

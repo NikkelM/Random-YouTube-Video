@@ -53,7 +53,7 @@ export const configSyncDefaults = {
 	"nextNewsCheckTime": new Date(new Date().setHours(24, 0, 0, 0)).getTime(), // Currently not in use
 };
 
-export const isFirefox = typeof browser !== "undefined";
+export const isFirefox = Boolean(chrome.runtime.getManifest()?.browser_specific_settings?.gecko);
 
 export const firebaseConfig = {
 	apiKey: "AIzaSyA6d7Ahi7fMB4Ey8xXM8f9C9Iya97IGs-c",

@@ -1,19 +1,10 @@
 // Contains logic for the "shufflingPage" that is opened when the user clicks the "Shuffle" button from the popup
 import { delay, setDOMTextWithDelay } from "../utils.js";
-import { configSync, setSyncStorageValue } from "../chromeStorage.js";
+import { configSync, setSyncStorageValue } from "../chromeStorageReady.js";
 import { buildShufflingHints, tryFocusingTab } from "./htmlUtils.js";
 import { chooseRandomVideo } from "../shuffleVideo.js";
 
 // ----- Setup -----
-// Restart the background script if it was stopped to prevent a flash of an error page when shuffling
-try {
-	await chrome.runtime.sendMessage({ command: "connectionTest" });
-} catch {
-	console.log("The background worker was stopped and had to be restarted.");
-	// Wait a bit to make sure the background script has time to restart and we don't get an error when connecting the port
-	await delay(10);
-}
-
 // Open a port to the background script
 // By default, the port will cause the background script to reload when it is closed (== when this page is closed/URL changes)
 // However, if the shuffle completes successfully, this script will send a message to the port that will disconnect that listener

@@ -1,10 +1,15 @@
 # Changelog
 
-## v3.2.2
+## v3.2.3
 
 <!--Releasenotes start-->
-- Fixed the shuffle button not appearing on YouTube Shorts pages using the newer layout.
+- The extension now loads the changelog entries directly from the packaged changelog instead of fetching it remotely.
+- Fixed the shuffle button sometimes failing in Chromium-based browsers until you reloaded a YouTube page that had been idle.
 <!--Releasenotes end-->
+
+## v3.2.2
+
+- Fixed the shuffle button not appearing on YouTube Shorts pages using the newer layout.
 
 ## v3.2.1
 

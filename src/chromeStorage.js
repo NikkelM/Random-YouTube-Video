@@ -2,24 +2,25 @@
 import { configSyncDefaults } from "./config.js";
 
 // ----- Storage -----
-await validateConfigSync();
+export let configSync;
+export const configSyncReady = initializeConfigSync();
 
-export let configSync = await chrome.storage.sync.get();
+async function initializeConfigSync() {
+	await validateConfigSync();
+	configSync = await chrome.storage.sync.get();
 
-/* c8 ignore start - This event listener cannot be tested */
-// Whenever someone changes a value in sync storage, we need to be notified to update the global configSync object
-chrome.storage.onChanged.addListener(async function (changes, namespace) {
-	// We only care about changes to the sync storage
-	if (namespace !== "sync") {
-		return;
-	}
-	for (const [key, value] of Object.entries(changes)) {
-		configSync[key] = value.newValue;
-	}
-});
-/* c8 ignore stop */
+	/* c8 ignore start - This event listener cannot be tested */
+	chrome.storage.onChanged.addListener((changes, namespace) => {
+		if (namespace !== "sync") {
+			return;
+		}
+		for (const [key, value] of Object.entries(changes)) {
+			configSync[key] = value.newValue;
+		}
+	});
+	/* c8 ignore stop */
+}
 
-// This function also exists in background.js
 export async function setSyncStorageValue(key, value) {
 	if (valueIsUnchanged(configSync[key], value)) {
 		return;
