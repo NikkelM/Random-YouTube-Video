@@ -1729,7 +1729,7 @@ describe('shuffleVideo', function () {
 						beforeEach(function () {
 							date = new Date();
 							date.setMonth(3, 1);
-							clock = sinon.useFakeTimers(date.getTime());
+							clock = sinon.useFakeTimers({ now: date.getTime(), toFake: ['Date'] });
 						});
 
 						afterEach(function () {
